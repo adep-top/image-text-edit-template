@@ -292,8 +292,10 @@ async function copyToClipboard() {
 /* ============ 对比滑块 ============ */
 .ba-frame {
   position: relative;
-  display: flex;
-  justify-content: center;
+  /* 宽度由原图撑开并居中：结果图绝对定位铺满同一盒子，竖图/横图都不会被拉伸或错位 */
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
   border-radius: 12px;
   overflow: hidden;
   background: var(--canvas-bg);
