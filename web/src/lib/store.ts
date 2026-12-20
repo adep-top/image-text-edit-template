@@ -45,7 +45,11 @@ export function loadTask(): TaskState {
         }
       }
     }
-    if (!Array.isArray(merged.ocr?.lines)) merged.ocr = { texts: [], lines: [], sensitive: false, sensitiveReason: null }
+    // 注意：ocr 为 null 表示「尚未识别」，必须保持 null（EditPage 靠它触发自动 OCR）；
+    // 只有 ocr 存在但结构损坏时才降级为空结果。
+    if (merged.ocr !== null && !Array.isArray(merged.ocr?.lines)) {
+      merged.ocr = { texts: [], lines: [], sensitive: false, sensitiveReason: null }
+    }
     return merged
   } catch {
     return { ...EMPTY }

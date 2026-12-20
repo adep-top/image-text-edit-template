@@ -3,7 +3,7 @@
  * localStorage 用内存 mock，避免依赖浏览器环境。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { HISTORY_LIMIT, loadHistory, removeHistoryItem, saveHistoryItem } from '../store'
+import { HISTORY_LIMIT, clearTask, loadHistory, loadTask, removeHistoryItem, saveHistoryItem, saveTask } from '../store'
 import type { HistoryItem } from '../types'
 
 const KEY = 'image-text-edit-template:history:v1'
@@ -90,5 +90,38 @@ describe('历史作品存储', () => {
     failNextSets = 99
     expect(saveHistoryItem(item('b'))).toBe(false)
     expect(loadHistory().map((entry) => entry.id)).toEqual(['a'])
+  })
+})
+
+describe('任务状态存储', () => {
+  const TASK_KEY = 'image-text-edit-template:task:v1'
+
+  it('空态：ocr 为 null（表示尚未识别，编辑页据此自动触发 OCR）', () => {
+    expect(loadTask().ocr).toBeNull()
+  })
+
+  it('保存后读回：ocr=null 保持 null，不被降级成空结果对象', () => {
+    const task = loadTask()
+    task.imageDataUrl = 'data:image/png;base64,AAAA'
+    saveTask(task)
+    expect(loadTask().ocr).toBeNull()
+  })
+
+  it('ocr 结构损坏（lines 非数组）时降级为空结果，不拖垮页面', () => {
+    localStorage.setItem(TASK_KEY, JSON.stringify({ imageDataUrl: 'x', ocr: { texts: 'bad' } }))
+    const loaded = loadTask()
+    expect(loaded.ocr).toEqual({ texts: [], lines: [], sensitive: false, sensitiveReason: null })
+  })
+
+  it('损坏 JSON 回落到空任务', () => {
+    localStorage.setItem(TASK_KEY, '{not-json')
+    expect(loadTask().imageDataUrl).toBe('')
+    expect(loadTask().ocr).toBeNull()
+  })
+
+  it('clearTask 清掉任务', () => {
+    saveTask({ ...loadTask(), imageDataUrl: 'data:x' })
+    clearTask()
+    expect(localStorage.getItem(TASK_KEY)).toBeNull()
   })
 })
