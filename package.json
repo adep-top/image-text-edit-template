@@ -1,0 +1,44 @@
+{
+  "name": "image-text-edit-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "description": "图片改字模板（image-text-edit-template）——上传图片、OCR 选字、AI 无痕改字、下载成品。Vue3 + adep 云函数的全栈开源模板，可一键部署或 Docker 自托管。",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/adep-top/image-text-edit-template.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "vue-tsc --noEmit",
+    "serve": "adep serve",
+    "start": "adep serve --host 0.0.0.0 --static ./dist --spa",
+    "doctor": "adep doctor"
+  },
+  "dependencies": {
+    "@adep/cli": "^0.5.7",
+    "@adep/client": "^0.2.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@adep/vite-plugin": "^0.1.0",
+    "@types/node": "^22.10.0",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "esbuild-wasm": "0.18.20",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8",
+    "vue-tsc": "^2.2.0"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0",
+    "bun": ">=1.0"
+  }
+}

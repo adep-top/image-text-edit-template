@@ -1,0 +1,21 @@
+# 依赖与运行态
+node_modules/
+.adep/
+site/
+dist/
+data/
+
+# 锁文件不进仓
+bun.lock
+bun.lockb
+package-lock.json
+pnpm-lock.yaml
+
+# 本地环境（真实密钥只放 .env / 平台环境变量）
+.env
+.env.local
+.env.*.local
+
+# 编辑器 / 系统噪音
+.DS_Store
+*.log

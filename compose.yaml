@@ -1,0 +1,25 @@
+# 一键运行：cp .env.example .env && docker compose up --build
+# 服务 = adep serve（开发态单进程：函数 + 静态 + 模板参数注入）；生产级编排用 adep export 自托管包。
+services:
+  app:
+    build: .
+    container_name: image-text-edit-template-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8787}:8787"
+    env_file:
+      - .env
+    volumes:
+      # SQLite 库与本地态（.adep/ 下）挂卷——数据活得过容器重建
+      - app-data:/app/.adep
+    healthcheck:
+      # bun 探针（镜像内无 HTTP 客户端工具；oven/bun 自带 fetch）
+      test: ["CMD", "bun", "-e", "await fetch('http://localhost:8787/healthz').then(r => { if (!r.ok) process.exit(1) })"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  app-data:
+    driver: local

@@ -1,0 +1,71 @@
+/* ============ 基础层：reset / 排版 / 背景装饰 ============ */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* 主题切换时背景平滑过渡（令牌切换不触发 transition，这里给 body 一次机会） */
+  transition: background-color 320ms var(--ease-out), color 320ms var(--ease-out);
+}
+
+/* 背景装饰：两团渐变光晕 + 细网格（暗色下网格才可见，亮色自动淡出） */
+.bg-decor {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 560px at 12% -12%, var(--primary-soft), transparent 62%),
+    radial-gradient(820px 480px at 108% 18%, var(--accent-soft), transparent 60%),
+    var(--bg);
+}
+/* 细网格：只有暗色主题下可见（亮色主题下 opacity 归零） */
+.bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 75%);
+  transition: opacity 320ms var(--ease-out);
+}
+html[data-theme='light'] .bg-grid { opacity: 0; }
+
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.55;
+  animation: blob-drift 20s ease-in-out infinite alternate;
+}
+.blob-1 { width: 360px; height: 360px; left: -130px; top: 8%; background: var(--primary-soft); }
+.blob-2 { width: 300px; height: 300px; right: -110px; top: 42%; background: var(--accent-soft); animation-delay: -7s; }
+.blob-3 { width: 240px; height: 240px; left: 32%; bottom: -90px; background: var(--primary-soft); animation-delay: -13s; }
+@keyframes blob-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(44px, -34px, 0) scale(1.14); }
+}
+
+/* 页面切换过渡（App.vue 使用） */
+.page-enter-active, .page-leave-active {
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+.page-enter-from { opacity: 0; transform: translateY(12px); }
+.page-leave-to { opacity: 0; transform: translateY(-8px); }
+
+/* 焦点可见性：键盘导航时给出明确环 */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
