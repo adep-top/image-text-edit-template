@@ -15,13 +15,11 @@ interface ChatResponse {
   choices?: OcrChoice[]
 }
 
-/** 从上游 content 中提取逐行文字；容忍字符串 / 多模态数组两种形态。 */
-export function extractTexts(content: unknown): string[] {
-  let raw = ''
-  if (typeof content === 'string') {
-    raw = content
-  } else if (Array.isArray(content)) {
-    raw = content
+/** 归一上游 content（字符串 / 多模态数组）为纯文本。 */
+function rawContentText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (Array.isArray(content)) {
+    return content
       .map((part) => {
         if (typeof part === 'object' && part !== null && 'text' in part) {
           return String((part as { text?: unknown }).text ?? '')
@@ -30,6 +28,67 @@ export function extractTexts(content: unknown): string[] {
       })
       .join('\n')
   }
+  return ''
+}
+
+/**
+ * 从 content 解析 OCR JSON。模型偶尔会：
+ *  - 用 ```json 代码块包裹
+ *  - 夹带说明文字
+ *  - 漏掉 {"lines": ...} 外层，直接回一个对象数组
+ * 三种形态都尽量还原，失败返回 null。
+ */
+function parseOcrJson(raw: string): unknown {
+  const stripped = raw.replace(/```(?:json)?/gi, '').trim()
+  const attempts: string[] = [stripped]
+  const objStart = stripped.indexOf('{')
+  const objEnd = stripped.lastIndexOf('}')
+  if (objStart >= 0 && objEnd > objStart) attempts.push(stripped.slice(objStart, objEnd + 1))
+  const arrStart = stripped.indexOf('[')
+  const arrEnd = stripped.lastIndexOf(']')
+  if (arrStart >= 0 && arrEnd > arrStart) attempts.push(stripped.slice(arrStart, arrEnd + 1))
+  for (const candidate of attempts) {
+    try {
+      return JSON.parse(candidate)
+    } catch {
+      // 继续尝试下一种边界
+    }
+  }
+  return null
+}
+
+function entriesFromParsed(parsed: unknown): unknown[] {
+  if (Array.isArray(parsed)) return parsed
+  if (typeof parsed === 'object' && parsed !== null) {
+    const holder = parsed as { lines?: unknown; texts?: unknown }
+    if (Array.isArray(holder.lines)) return holder.lines
+    if (Array.isArray(holder.texts)) return holder.texts
+  }
+  return []
+}
+
+/** 从上游 content 中提取逐行文字；容忍字符串 / 多模态数组 / JSON 数组三种形态。 */
+export function extractTexts(content: unknown): string[] {
+  const raw = rawContentText(content)
+  const parsed = parseOcrJson(raw)
+  if (parsed !== null) {
+    const entries = entriesFromParsed(parsed)
+    if (entries.length > 0) {
+      const out = entries
+        .map((entry) => {
+          if (typeof entry === 'string') return entry.trim()
+          if (typeof entry === 'object' && entry !== null && 'text' in entry) {
+            return String((entry as { text?: unknown }).text ?? '').trim()
+          }
+          return ''
+        })
+        .filter((line) => line !== '')
+      if (out.length > 0) return out
+    }
+  }
+  // 非 JSON 响应（纯文本清单）：按行拆分并去列表序号。
+  // 若 content 本身是解析失败的半截 JSON，退化为空列表，绝不把 JSON 碎片当文字展示。
+  if (/^```|^[\[{]/.test(raw.trim())) return []
   return raw
     .split('\n')
     .map((line) => line.trim().replace(/^(?:[-*•]|\d+[.、)]?)\s*/, ''))
@@ -43,29 +102,15 @@ export interface OcrLine {
 }
 
 /**
- * 从 content 提取行级 bbox：模型按要求回 JSON（可能被 ```json 包裹或夹带说明文字），
- * 提取第一个 JSON 对象解析；失败或畸形行静默丢弃，返回空数组（前端降级为无坐标模式）。
+ * 从 content 提取行级 bbox：模型按要求回 JSON（可能被 ```json 包裹或夹带说明文字，
+ * 也可能直接回对象数组），解析后统一整理；失败或畸形行静默丢弃，返回空数组
+ * （前端降级为无坐标模式）。
  */
 export function extractLines(content: unknown): OcrLine[] {
-  let raw = ''
-  if (typeof content === 'string') {
-    raw = content
-  } else if (Array.isArray(content)) {
-    raw = content
-      .map((part) => (typeof part === 'object' && part !== null && 'text' in part ? String((part as { text?: unknown }).text ?? '') : ''))
-      .join('\n')
-  }
-  const start = raw.indexOf('{')
-  const end = raw.lastIndexOf('}')
-  if (start < 0 || end <= start) return []
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw.slice(start, end + 1))
-  } catch {
-    return []
-  }
-  const lines = (parsed as { lines?: unknown }).lines
-  if (!Array.isArray(lines)) return []
+  const raw = rawContentText(content)
+  const parsed = parseOcrJson(raw)
+  if (parsed === null) return []
+  const lines = entriesFromParsed(parsed)
   const out: OcrLine[] = []
   for (const entry of lines) {
     if (typeof entry !== 'object' || entry === null) continue

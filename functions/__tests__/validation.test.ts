@@ -77,6 +77,21 @@ describe('上游响应解析', () => {
     expect(lines).toEqual([{ text: 'A', box: [0, 0, 100, 100] }])
   })
 
+  it('extractLines 兼容模型直接回对象数组（无外层 lines 包裹）', () => {
+    const content = '```json\n[{"text":"周末海边露营","box":[246,112,752,179]},{"text":"11月23日出发","box":[287,221,720,273]}]\n```'
+    expect(extractLines(content)).toEqual([
+      { text: '周末海边露营', box: [246, 112, 752, 179] },
+      { text: '11月23日出发', box: [287, 221, 720, 273] },
+    ])
+    expect(extractTexts(content)).toEqual(['周末海边露营', '11月23日出发'])
+  })
+
+  it('extractTexts 对半截/畸形 JSON 返回空列表，不把 JSON 碎片当文字', () => {
+    const broken = '```json\n[{"text":"周末海边露营","box":[246,112,752,179]},'
+    expect(extractTexts(broken)).toEqual([])
+    expect(extractTexts('{"lines":[{"text":"A"')).toEqual([])
+  })
+
   it('extractLines 非法输入返回空数组（前端降级无坐标模式）', () => {
     expect(extractLines('没有 JSON')).toEqual([])
     expect(extractLines('{"lines":"bad"}')).toEqual([])
