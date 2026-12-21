@@ -15,7 +15,7 @@
 
 没有账号？点上面的链接，系统会引导你注册，注册完成后自动弹出导入窗口——仓库地址已帮你填好，点「创建」即可。
 
-**在线示例**：https://image-text-edit-template.adep.top
+**在线示例**：[https://image-text-edit.adep.top](https://image-text-edit.adep.top)（主项目「妙笔改字」）
 
 ![上传页](docs/screenshots/upload.jpg)
 ![编辑页](docs/screenshots/edit.jpg)
