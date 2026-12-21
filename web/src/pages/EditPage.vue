@@ -85,6 +85,16 @@ const failureView = computed(() => {
       detail: failureMessage.value || '上游出图服务异常，请稍后重试。',
       retry: true,
     },
+    AI_CONFIG_INVALID: {
+      title: 'AI 服务鉴权失败',
+      detail: failureMessage.value || 'API Key 无效、无权限或模型不可用，请检查服务端环境变量中的上游密钥与模型名称。',
+      retry: false,
+    },
+    AI_QUOTA_INSUFFICIENT: {
+      title: 'AI 服务账户额度不足',
+      detail: failureMessage.value || '服务商账户余额或额度不足，请到服务商控制台查看余额/额度。',
+      retry: false,
+    },
     COMPLIANCE_REJECTED: {
       title: '不支持此类修改',
       detail: '本工具不支持修改票据、证件、合同、公章类内容，请换用合法创作素材。',
