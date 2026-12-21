@@ -34,10 +34,11 @@ describe('toApiFailure', () => {
     expect(failure.message).toContain('重试')
   })
 
-  it('网络层失败：映射为 NETWORK_ERROR', () => {
+  it('网络层失败：映射为 NETWORK_ERROR，且不透传浏览器英文报错（评审 M4）', () => {
     const failure = toApiFailure(new FunctionInvokeError(0, 'edit', undefined, 'Failed to fetch'))
     expect(failure.code).toBe('NETWORK_ERROR')
     expect(failure.status).toBe(0)
+    expect(failure.message).toBe('网络连接失败，请检查网络后重试')
   })
 
   it('未知异常兜底为 NETWORK_ERROR 且有文案', () => {

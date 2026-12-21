@@ -37,6 +37,18 @@ function onDrop(event: DragEvent) {
   if (file !== undefined) void startUpload(file)
 }
 
+/** 所有「选文件」入口统一走这里做协议门禁（评审 L1：原「点击选择」按钮绕过勾选直接打开选择器）。 */
+function chooseFile() {
+  if (busy.value) return
+  if (!agreed.value) {
+    error.value = '请先阅读并勾选同意使用声明'
+    toast.error('请先勾选同意使用声明')
+    return
+  }
+  error.value = ''
+  fileInput.value?.click()
+}
+
 function onChoose(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -103,7 +115,7 @@ async function startUpload(file: File) {
       <div
         class="dropzone"
         :class="{ dragging, disabled: !agreed || busy }"
-        @click="agreed && !busy && fileInput?.click()"
+        @click="chooseFile"
         @dragover.prevent="dragging = agreed"
         @dragleave.prevent="dragging = false"
         @drop.prevent="onDrop"
@@ -126,10 +138,10 @@ async function startUpload(file: File) {
           {{ busy ? '正在处理图片…' : dragging ? '松开即可上传' : '拖拽图片到这里' }}
         </div>
         <div class="dropzone-sub">
-          <button type="button" class="fake-choose" tabindex="-1" @click.stop="fileInput?.click()">点击选择</button>
+          <button type="button" class="fake-choose" tabindex="-1" @click.stop="chooseFile">点击选择</button>
           <span>· 或直接粘贴截图</span>
         </div>
-        <div class="hint">支持 PNG / JPG / WEBP，≤ 10MB · 自动压缩到 1024px 以内</div>
+        <div class="hint">支持 PNG / JPG / WEBP，≤ 10MB · 自动优化上传尺寸，结果按原图尺寸还原</div>
       </div>
       <input
         ref="fileInput"

@@ -30,9 +30,10 @@ export function toApiFailure(err: unknown): ApiFailure {
     // SDK 约定：status===0 表示网络层失败（fetch throw，无响应可解析），
     // 与「服务端明确报错」区分开——前者提示查网络，后者按错误码分流。
     if (err.status === 0) {
+      // 不透传浏览器原生的英文报错（如 "Failed to fetch"），统一给可读中文（评审 M4）
       return {
         code: 'NETWORK_ERROR',
-        message: err.message || '网络连接失败，请检查网络后重试',
+        message: '网络连接失败，请检查网络后重试',
         status: 0,
       }
     }

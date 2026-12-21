@@ -20,6 +20,8 @@ const recognizing = ref(false)
 const generating = ref(false)
 const error = ref('')
 const failureCode = ref('')
+/** 失败卡片 DOM：提交失败/被拒时滚入视口，避免用户只看到 toast 找不到重试入口（评审 M6）。 */
+const failureAlertEl = ref<HTMLElement | null>(null)
 const failureMessage = ref('')
 const startedAt = ref(0)
 const elapsed = ref(0)
@@ -92,6 +94,7 @@ const failureView = computed(() => {
     INVALID_PARAMS: { title: '输入内容有误', detail: failureMessage.value, retry: false },
     CONFIG_MISSING: { title: '服务配置异常', detail: failureMessage.value, retry: false },
     NETWORK_ERROR: { title: '网络连接失败', detail: '请检查网络后重试。', retry: true },
+    RATE_LIMITED: { title: '操作过于频繁', detail: failureMessage.value || '请求过于频繁，请稍候片刻再试。', retry: true },
     INTERNAL_ERROR: { title: '服务内部错误', detail: failureMessage.value || '服务内部错误，请稍后重试。', retry: true },
   }
   return guide[code] ?? { title: '改字失败', detail: failureMessage.value || '请求失败，请稍后重试。', retry: true }
@@ -143,13 +146,13 @@ async function runOcr() {
     task.value.ocr = { texts, lines, sensitive: !!result.sensitive, sensitiveReason: result.sensitiveReason ?? null }
     // 识别成功但零行：区分「图里确实没字」与「识别链路异常」，前者给引导、后者给重试
     if (texts.length === 0) {
-      error.value = '未识别到文字。请确认图片中有清晰的文字，或直接在下方手动输入原文。'
+      error.value = '未识别到文字，请确认图片中有清晰的文字，或直接在下方手动输入原文。'
     }
   } catch (err) {
     // 识别失败不阻断：允许手动输入原文，但必须明确告知失败原因
     task.value.ocr = { texts: [], lines: [], sensitive: false, sensitiveReason: null }
     const failure = toApiFailure(err)
-    error.value = `文字识别失败：${failure.message}。可直接手动输入原文，或点击「重新识别」重试。`
+    error.value = `文字识别失败：${failure.message}。`
   } finally {
     recognizing.value = false
   }
@@ -233,6 +236,16 @@ function hasResultImage(result: EditResult | null): boolean {
   return urls.length > 0 || dataUrls.length > 0
 }
 
+/** 失败卡片渲染后滚动到视口中央（仅当用户仍在页面上且卡片存在）。 */
+async function revealFailure() {
+  await nextTick()
+  const el = failureAlertEl.value
+  if (el === null) return
+  const rect = el.getBoundingClientRect()
+  if (rect.top >= 0 && rect.bottom <= window.innerHeight) return
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
 async function submit() {
   if (!canSubmit.value) return
   error.value = ''
@@ -262,6 +275,7 @@ async function submit() {
       failureCode.value = 'UPSTREAM_ERROR'
       failureMessage.value = '服务端未返回结果图，请重试；若反复失败可把候选数量降为 1'
       toast.error('未拿到结果图，请重试')
+      void revealFailure()
       return
     }
     task.value.lastResult = result
@@ -274,6 +288,7 @@ async function submit() {
     failureCode.value = failure.code
     failureMessage.value = failure.message
     toast.error(failure.message)
+    void revealFailure()
   } finally {
     generating.value = false
     if (timer !== undefined) clearInterval(timer)
@@ -322,7 +337,7 @@ async function submit() {
           {{ task.ocr.sensitiveReason }}。请换一张图片。
         </div>
         <div v-if="error" class="alert alert-danger">{{ error }}</div>
-        <div v-if="failureView" class="alert alert-danger failure-alert">
+        <div v-if="failureView" ref="failureAlertEl" class="alert alert-danger failure-alert" role="alert">
           <strong>{{ failureView.title }}</strong>
           <div class="failure-detail">{{ failureView.detail }}</div>
           <div v-if="failureView.retry" class="failure-actions">
@@ -399,7 +414,7 @@ async function submit() {
             </div>
           </template>
           <div v-else class="ocr-empty">
-            <p class="hint">未识别到文字，请在下方手动输入原文。</p>
+            <p class="hint">{{ error ? '识别未完成，可直接在下方手动输入原文，或点击「重新识别」重试。' : '未识别到文字，请在下方手动输入原文。' }}</p>
             <div class="ocr-actions">
               <button class="btn btn-secondary retry-btn" type="button" @click="retryOcr">重新识别</button>
               <span class="hint">识别不到时可手动输入原文</span>
