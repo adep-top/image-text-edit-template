@@ -71,6 +71,7 @@ function toggle() {
   cursor: pointer;
   transition: all 200ms var(--ease-out);
   margin-left: 6px;
+  flex-shrink: 0;
 }
 .theme-toggle:hover {
   color: var(--primary);
@@ -81,4 +82,7 @@ function toggle() {
 .tt-enter-active, .tt-leave-active { transition: all 180ms var(--ease-out); }
 .tt-enter-from { opacity: 0; transform: scale(0.5) rotate(-90deg); }
 .tt-leave-to { opacity: 0; transform: scale(0.5) rotate(90deg); }
+@media (max-width: 640px) {
+  .theme-toggle { width: 28px; height: 28px; margin-left: 2px; }
+}
 </style>

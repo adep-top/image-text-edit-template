@@ -45,12 +45,12 @@ onMounted(() => {
         <span class="brand-tag">AI</span>
       </router-link>
       <nav class="header-nav">
-        <router-link to="/history">
+        <router-link to="/history" class="nav-history" aria-label="历史作品" title="历史作品">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nav-icon">
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
-          历史作品
+          <span class="nav-label">历史作品</span>
         </router-link>
         <ThemeToggle />
         <RepoStar />
@@ -124,11 +124,13 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  flex-shrink: 0;
   font-size: 18px;
   font-weight: 700;
   color: var(--text);
   text-decoration: none;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 .brand-logo {
   display: grid;
@@ -164,6 +166,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
 }
 .header-nav a {
   display: inline-flex;
@@ -174,6 +177,7 @@ onMounted(() => {
   text-decoration: none;
   padding: 7px 13px;
   border-radius: 9px;
+  white-space: nowrap;
   transition: all var(--animate-dur) var(--ease-out);
 }
 .nav-icon { opacity: 0.7; }
@@ -196,6 +200,24 @@ onMounted(() => {
   border-top: 1px dashed var(--border-strong);
 }
 .footer-sep { margin: 0 6px; opacity: 0.6; }
-.footer-link { color: var(--muted); text-decoration: none; transition: color var(--animate-dur) var(--ease-out); }
+.footer-link { display: inline-block; padding: 6px 6px; color: var(--muted); text-decoration: none; transition: color var(--animate-dur) var(--ease-out); }
 .footer-link:hover { color: var(--primary); }
+
+/* ============ 移动端（≤640px）：页头单行不折行、不溢出 ============ */
+@media (max-width: 640px) {
+  .app-header { padding: 10px 12px; gap: 6px; }
+  .brand { font-size: 16px; gap: 6px; letter-spacing: 0; }
+  .brand-logo { width: 28px; height: 28px; border-radius: 8px; }
+  .brand-tag { display: none; }
+  .header-nav { gap: 2px; }
+  /* 历史入口收为纯图标（保留 aria-label / title），避免 4 字文案挤压右侧入口 */
+  .header-nav a.nav-history { padding: 7px; }
+  .header-nav a.nav-history .nav-label { display: none; }
+}
+@media (max-width: 400px) {
+  .brand { font-size: 15px; }
+}
+@media (max-width: 480px) {
+  .app-shell { padding: 0 12px 32px; }
+}
 </style>
