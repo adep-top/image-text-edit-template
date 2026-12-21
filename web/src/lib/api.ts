@@ -175,7 +175,7 @@ export async function fetchImageDataUrl(url: string): Promise<string> {
  * 结果页预览 / 导出 / 历史页下载复用同一个 Promise，不再重复拉全部分片。
  */
 const IMAGE_DATA_URL_TTL_MS = 90_000
-const IMAGE_DATA_URL_MAX_URLS = 2
+const IMAGE_DATA_URL_MAX_URLS = 4
 const imageDataUrlCache = new Map<string, Promise<string>>()
 
 /** 仅测试用：清空取图缓存。 */

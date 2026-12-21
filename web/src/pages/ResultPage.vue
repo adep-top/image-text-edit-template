@@ -10,7 +10,7 @@ import {
   resolveToDataUrl,
   type ExportFormat,
 } from '../lib/image'
-import { loadImageDataUrl } from '../lib/api'
+import { loadImageDataUrl, prefetchImageDataUrl } from '../lib/api'
 import { loadTask } from '../lib/store'
 import { toast } from '../lib/toast'
 import Stepper from '../components/Stepper.vue'
@@ -53,13 +53,18 @@ async function resolveTargetSize(): Promise<{ width: number; height: number } | 
 }
 
 async function normalizeImages() {
+  const raw = [...rawImages.value]
+  if (raw.length === 0) return
+  // 冷启动优化（同步主工程 d2922be）：不等目标尺寸测完就先并行预热全部结果图的分片取图，
+  // 让网络耗时与尺寸测量/页面首帧重叠；多候选时全部并行开始取图，不再逐张串行等待。
+  for (const url of raw) prefetchImageDataUrl(url)
   const target = await resolveTargetSize()
-  if (target === null || rawImages.value.length === 0) return
-  viewImages.value = [...rawImages.value]
-  for (let index = 0; index < rawImages.value.length; index += 1) {
-    const raw = rawImages.value[index] ?? ''
+  if (target === null) return
+  viewImages.value = [...raw]
+  for (let index = 0; index < raw.length; index += 1) {
+    const url = raw[index] ?? ''
     try {
-      const dataUrl = raw.startsWith('data:') ? raw : await loadImageDataUrl(raw)
+      const dataUrl = url.startsWith('data:') ? url : await loadImageDataUrl(url)
       viewImages.value[index] = await resizeDataUrlTo(dataUrl, target.width, target.height)
     } catch {
       // 单张还原失败不阻断其它候选
@@ -228,7 +233,10 @@ async function copyToClipboard() {
           </span>
         </div>
       </div>
-      <p class="hint slider-hint">{{ restoring ? '正在还原原图尺寸，稍候即可下载…' : '拖动分割线对比改前 / 改后' }}</p>
+      <p class="hint slider-hint" :class="{ restoring }" :aria-busy="restoring">
+        <span v-if="restoring" class="restore-spinner" aria-hidden="true" />
+        {{ restoring ? '正在还原原图尺寸，稍候即可下载…' : '拖动分割线对比改前 / 改后' }}
+      </p>
 
       <div v-if="images.length > 1" class="candidates">
         <button
@@ -382,7 +390,15 @@ async function copyToClipboard() {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(139, 123, 240, 0.35);
   transition: transform 180ms var(--ease-out);
 }
-.slider-hint { margin: 10px 0 0; text-align: center; }
+.slider-hint { margin: 10px 0 0; text-align: center; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.slider-hint.restoring { color: var(--primary); }
+.restore-spinner {
+  width: 12px; height: 12px; flex: none; border-radius: 50%;
+  border: 2px solid var(--primary-soft); border-top-color: var(--primary);
+  animation: restore-spin 0.9s linear infinite;
+}
+@keyframes restore-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .restore-spinner { animation: none; } }
 
 .candidates { display: flex; gap: 8px; margin-top: 12px; }
 .thumb {

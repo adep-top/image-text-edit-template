@@ -119,6 +119,14 @@ describe('loadImageDataUrl / prefetchImageDataUrl 单飞缓存（H3 三轮）', 
     await expect(loadImageDataUrl('https://cdn.example/two.png')).resolves.toBe('data:image/png;base64,c0c1')
   })
 
+  it('单飞缓存至少保留 4 个结果图（n≤3 多候选时预热的后一张不会挤掉前一张）', async () => {
+    invokeFunction.mockImplementation(async (_name: string, args: { part: number }) => envelope(args.part, 1))
+    const urls = ['https://cdn.example/a.png', 'https://cdn.example/b.png', 'https://cdn.example/c.png']
+    for (const url of urls) prefetchImageDataUrl(url)
+    for (const url of urls) await expect(loadImageDataUrl(url)).resolves.toBe('data:image/png;base64,c0')
+    expect(invokeFunction).toHaveBeenCalledTimes(3)
+  })
+
   it('prefetchImageDataUrl 后台预热后，结果页复用同一结果；data URL 不触发取图', async () => {
     invokeFunction.mockImplementation(async (_name: string, args: { part: number }) => envelope(args.part, 2))
     prefetchImageDataUrl('https://cdn.example/three.png')
