@@ -93,3 +93,43 @@ describe('合规门', () => {
     ).not.toThrow()
   })
 })
+
+describe('合规门（2026-12-21 评审 H1：发票/合同类补齐）', () => {
+  it('增值税发票文字清单被标记为敏感图（命中发票字段 ≥2）', () => {
+    const result = detectSensitiveDocument([
+      '增值税发票', '购买方：某某公司', '金额：¥100.00', '开票日期：2026年12月20日',
+    ])
+    expect(result.sensitive).toBe(true)
+    expect(result.reason).toContain('票据')
+  })
+
+  it('发票改金额：带敏感图标记即拒；补充要求含「把金额改成…」不依赖标记也拒', () => {
+    expect(() =>
+      assertCompliant({ original: '金额：¥100.00', replacement: '金额：¥900.00', imageSensitive: true })
+    ).toThrowError(ApiError)
+    expect(() =>
+      assertCompliant({ original: '金额：¥100.00', replacement: '金额：¥900.00', instruction: '把金额改成 900' })
+    ).toThrowError(ApiError)
+  })
+
+  it('敏感图整图拒绝：连发票抬头公司名等纯文本也不允许改', () => {
+    expect(() =>
+      assertCompliant({ original: '购买方：某某公司', replacement: '购买方：另一公司', imageSensitive: true })
+    ).toThrowError(ApiError)
+  })
+
+  it('合同强字段组合判敏感图；单提「合同到期日」与「甲方乙方」片名不误伤', () => {
+    expect(detectSensitiveDocument(['合同编号：HT-001', '甲方：张三', '签订日期：2026年1月1日']).sensitive).toBe(true)
+    expect(detectSensitiveDocument(['合同到期日 2026.11.20']).sensitive).toBe(false)
+    expect(detectSensitiveDocument(['《甲方乙方》经典重映', '11月20日 电影院见']).sensitive).toBe(false)
+  })
+
+  it('免责声明与普通海报仍不误伤（含「开发票」宣传文案）', () => {
+    expect(
+      detectSensitiveDocument([
+        '本工具仅提供娱乐使用，请合理使用，严禁用于伪造证件、票据、合同、公章等违法违规场景',
+        '本店可开发票', '周末市集', '11月20日',
+      ]).sensitive
+    ).toBe(false)
+  })
+})

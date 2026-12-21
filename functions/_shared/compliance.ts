@@ -26,16 +26,32 @@ const AMBIGUOUS_DOCUMENT_WORDS = [
   '发票', '收据', '小票', '合同', '公章', '印章', '签字', '签章', '授权书',
 ] as const
 
-const SENSITIVE_DOCUMENT_WORDS = [...RECEIPT_FIELD_WORDS, ...DOCUMENT_ID_WORDS] as const
+/**
+ * 发票字段词（2026-12-21 补）：真实发票必含发票号码/开票日期/价税合计/购买方等组合字段；
+ * 单凭「发票」二字可能出现在免责声明或「开发票」文案里，故不纳入。
+ */
+const INVOICE_FIELD_WORDS = [
+  '增值税发票', '增值税普通发票', '增值税专用发票', '电子发票', '发票号码', '发票代码',
+  '开票日期', '价税合计', '纳税人识别号', '购买方', '销售方', '发票专用章',
+] as const
+
+/** 合同字段词：真实合同的强组合字段（不收录「甲方/乙方」单词，避免片名/文案误伤）。 */
+const CONTRACT_FIELD_WORDS = [
+  '合同编号', '违约责任', '违约金', '合同期限', '签订日期', '签署日期', '合同金额', '盖章处',
+] as const
+
+const SENSITIVE_DOCUMENT_WORDS = [
+  ...RECEIPT_FIELD_WORDS,
+  ...DOCUMENT_ID_WORDS,
+  ...INVOICE_FIELD_WORDS,
+  ...CONTRACT_FIELD_WORDS,
+] as const
 
 /** 编辑意图里的敏感目标词：与「改成/改为/替换」组合时判死。 */
 const SENSITIVE_TARGET_WORDS = [
   '金额', '总价', '总额', '应收', '实收', '找零', '抹零', '合计金额', '价签',
   '身份证号', '护照号', '银行卡号', '验证码', '签名', '公章',
 ] as const
-
-/** 敏感图上的身份信息编辑信号（小票/证件改姓名），仅 imageSensitive=true 时生效。 */
-const SENSITIVE_NAME_EDIT_PATTERN = /(姓名|名字|户名|收款人)/
 
 /** 命中阈值：OCR 文本里出现 >=2 个不同票据/证件词即判敏感图（单 keyword 会误伤「菜单上的合同到期日」之类）。 */
 const DOCUMENT_HIT_THRESHOLD = 2
@@ -98,17 +114,14 @@ export function assertCompliant(input: ComplianceInput): void {
     }
   }
 
-  // 规则 1：敏感图 + 数字/日期/姓名类编辑（小票金额、证件号码、证件姓名）
+  // 规则 1：敏感图整图拒绝（整图是小票/票据/证件/合同时前端禁用改字，服务端同口径兜底）。
+  // 旧实现只拦数字/日期/姓名编辑，改发票抬头公司名等纯文本仍可放行（2026-12-21 评审 H1 修复）。
   if (input.imageSensitive === true) {
-    const isNumericOrDateEdit =
-      /[\d]/.test(original) || /[\d]/.test(replacement) || SENSITIVE_NAME_EDIT_PATTERN.test(all)
-    if (isNumericOrDateEdit) {
-      throw new ApiError(
-        ERR.COMPLIANCE,
-        403,
-        '识别到票据或证件类图片，不支持修改其中的金额、日期或号码'
-      )
-    }
+    throw new ApiError(
+      ERR.COMPLIANCE,
+      403,
+      '识别到票据、证件或合同类图片，不支持修改其中的任何内容'
+    )
   }
 
   // 规则 3：收银字段 / 证件号字段出现在编辑指令且伴随修改意图。
