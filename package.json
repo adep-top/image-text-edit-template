@@ -19,7 +19,8 @@
     "typecheck": "vue-tsc --noEmit",
     "serve": "adep serve",
     "start": "adep serve --host 0.0.0.0 --static ./dist --spa",
-    "doctor": "adep doctor"
+    "doctor": "adep doctor",
+    "sync:check": "node scripts/check-sync.mjs"
   },
   "dependencies": {
     "@adep/cli": "^0.5.7",
