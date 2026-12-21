@@ -16,5 +16,5 @@ export function readEnv(key: string, fallback: string): string {
 /** 应用名（顶栏品牌 + 页面标题）。 */
 export const APP_NAME = readEnv('APP_NAME', '图片改字')
 
-/** 开源仓库地址（顶栏 GitHub Star 入口；留空则隐藏入口）。 */
+/** 开源仓库地址（顶栏 GitHub 入口 + 页脚「源码已开源」；仓库解析与星数逻辑见 lib/repo.ts）。 */
 export const REPO_URL = readEnv('REPO_URL', 'https://github.com/adep-top/image-text-edit-template')

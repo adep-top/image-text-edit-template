@@ -7,7 +7,7 @@ additionalProperties:
       default: 图片改字
       random: false
     - envKey: REPO_URL
-      label: 开源仓库地址（顶栏 GitHub Star 入口，留空则隐藏）
+      label: 开源仓库地址（顶栏 GitHub 入口；github.com/owner/repo 会自动显示 Star 数）
       type: text
       required: false
       default: "https://github.com/adep-top/image-text-edit-template"
