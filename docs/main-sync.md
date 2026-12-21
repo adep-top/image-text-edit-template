@@ -6,7 +6,7 @@
 ```yaml
 last_synced_main_commit: ad2f7ec
 last_synced_at: 2026-12-21
-template_version: 0.2.0
+template_version: 0.3.0
 ```
 
 > 说明：`ee82b09` 是 0.2.0 批次的业务基线；`last_synced_main_commit: ad2f7ec` 表示差异台账已逐条决策到该提交
@@ -42,9 +42,9 @@ template_version: 0.2.0
 | `7ac4c33` / `769002c` / `6bc55d6` | 插队失败自动退分、公众号奖励分值 25/2 | 不适用 | 模板无积分、排队与广告模块 |
 | `05a9d7e` / `e3d74fc` / `df7e45c` | M5 平台配置收口、积分/任务文档 | 不适用 | 平台部署配置与内部文档，不影响模板代码 |
 | `2e0cbd1` | Web 匿名用户切访客令牌走队列（A4） | 不适用 | 模板无登录/访客令牌/队列，改字固定走同步 `/api/edit` |
-| `d2922be` | 结果页冷启动并行预热全部分片 + 还原中提示 | **待同步** | 模板已有单飞缓存与并行分片下载（`prefetchImageDataUrl`、并发 2），但 `ResultPage.vue:normalizeImages` 仍按候选串行还原；多候选冷启动可再同步此优化 |
+| `d2922be` | 结果页冷启动并行预热全部分片 + 还原中提示 | 已同步（`0.3.0`） | `ResultPage.vue:normalizeImages` 挂载即并行预热全部结果图；单飞缓存上限 2→4；还原中 spinner + `aria-busy` + `prefers-reduced-motion`；`download-parts.test.ts` 补缓存容量用例 |
 | `ee324d9` | 结果页对比滑块容器按原图尺寸收缩居中 | 已具备 | 模板 `ResultPage.vue` 的 `.ba-frame` 已是 `width: fit-content; max-width: 100%; margin: 0 auto`（随 0.2.0 同步） |
-| `171f930`（建议 4） | 个人 AI 配置「测试连接」、编辑页剩余次数、上游错误细分（余额不足/Key 无效/限流） | 部分不适用 / **待同步候选** | 个人 AI 配置与每日额度属于账号/商业化模块，不同步；**上游错误细分**对模板部署者有价值，下一步可把 `classifyUpstreamError` 文案简化后同步 |
+| `171f930`（建议 4） | 个人 AI 配置「测试连接」、编辑页剩余次数、上游错误细分（余额不足/Key 无效/限流） | 部分不适用；上游错误细分已同步（`0.3.0`） | 个人 AI 配置与每日额度属于账号/商业化模块，不同步；上游错误细分以 `AI_CONFIG_INVALID` / `AI_QUOTA_INSUFFICIENT` 同步到模板 `functions/_shared/upstream.ts` 与 `EditPage.vue` 失败卡，429 额度用尽不重试，补 4 条单测 |
 | `09fadf6`（建议 5a） | `payload_json` 原图 7 天清理与重跑降级 | 不适用 | 模板无 `payload_json` 持久化作业表（同步出图，结果直接返回/走平台文件） |
 | `fa8f060`（建议 5b） | 服务端视觉整图判定离线 PoC 报告/样本/脚本 | 暂不同步 | PoC 未上线（7 张样本 TP=3/FN=0/FP=0/TN=4，需扩样 100–200 张且召回 ≥95%/误杀 ≤1% 再评估）；模板合规仍以 OCR 字段词整图拒绝 + 前端场景拦截为准 |
 | 主工程 2026-12-21 建议 6（adep `115308a3` / `7175eaf0`） | adep 控制台公众号奖励分值面板、平台免费 AI 配额概览 | 不适用 | adep 平台侧管理功能，不属模板范围 |
@@ -55,7 +55,7 @@ template_version: 0.2.0
 `bun run sync:check` 会检查：
 
 - 本清单存在且带 `last_synced_main_commit` / `last_synced_at`；
-- 0.2.0 批次的关键同步锚点仍在模板里（合规发票/合同词与 `COMPLIANCE_REJECTED`、下载 64KB 分片、路由 `scrollBehavior`、结果页 `width: fit-content`、`RepoStar` 的 `prefers-reduced-motion`、`/api/repo` 缓存键前缀）；
+- 0.2.0/0.3.0 批次的关键同步锚点仍在模板里（合规发票/合同词与 `COMPLIANCE_REJECTED`、下载 64KB 分片、路由 `scrollBehavior`、结果页 `width: fit-content`、`RepoStar` 的 `prefers-reduced-motion`、`/api/repo` 缓存键前缀）；
 - README 里的「测试文件数」与实际 `*.test.ts` 文件数一致（用例总数仍需 `bun run test` 人工/CI 读数）；
 - 传入 `--main-repo <path>` 且存在基线之后的新提交时返回非 0，提醒按上面的流程逐条决策。
 
