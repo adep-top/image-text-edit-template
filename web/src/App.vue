@@ -2,7 +2,8 @@
 import { onMounted, ref, watchEffect } from 'vue'
 import { RouterView } from 'vue-router'
 import { toastState } from './lib/toast'
-import { APP_NAME, REPO_URL } from './lib/env'
+import { APP_NAME } from './lib/env'
+import { REPO_URL } from './lib/repo'
 import RepoStar from './components/RepoStar.vue'
 import ThemeToggle from './components/ThemeToggle.vue'
 import './styles/tokens.css'
@@ -69,7 +70,7 @@ onMounted(() => {
       <span>仅供合法创作与娱乐使用 · 严禁用于伪造证件、票据、合同、公章</span>
       <template v-if="showRepoLink">
         <span class="footer-sep" aria-hidden="true">·</span>
-        <a :href="REPO_URL" class="footer-link" target="_blank" rel="noopener noreferrer">MIT 开源模板</a>
+        <a :href="REPO_URL" class="footer-link" target="_blank" rel="noopener noreferrer">源码已开源</a>
       </template>
     </footer>
 
