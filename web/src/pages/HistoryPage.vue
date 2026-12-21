@@ -5,7 +5,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { downloadImage, resizeDataUrlTo } from '../lib/image'
-import { fetchImageDataUrl } from '../lib/api'
+import { loadImageDataUrl } from '../lib/api'
 import { clearHistory, loadHistory, removeHistoryItem, saveTask } from '../lib/store'
 import { toast } from '../lib/toast'
 import ConfirmModal from '../components/ConfirmModal.vue'
@@ -30,13 +30,13 @@ async function download(item: HistoryItem) {
   const height = item.imageHeight ?? 0
   if (width > 0 && height > 0) {
     try {
-      const dataUrl = source.startsWith('data:') ? source : await fetchImageDataUrl(source)
+      const dataUrl = source.startsWith('data:') ? source : await loadImageDataUrl(source)
       source = await resizeDataUrlTo(dataUrl, width, height)
     } catch {
       /* 还原失败退回原始结果图 */
     }
   }
-  void downloadImage(source, `text-edit-${stamp}.png`, fetchImageDataUrl)
+  void downloadImage(source, `text-edit-${stamp}.png`, loadImageDataUrl)
   toast.success('已开始下载')
 }
 

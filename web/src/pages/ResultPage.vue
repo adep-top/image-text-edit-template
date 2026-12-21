@@ -10,7 +10,7 @@ import {
   resolveToDataUrl,
   type ExportFormat,
 } from '../lib/image'
-import { fetchImageDataUrl } from '../lib/api'
+import { loadImageDataUrl } from '../lib/api'
 import { loadTask } from '../lib/store'
 import { toast } from '../lib/toast'
 import Stepper from '../components/Stepper.vue'
@@ -59,7 +59,7 @@ async function normalizeImages() {
   for (let index = 0; index < rawImages.value.length; index += 1) {
     const raw = rawImages.value[index] ?? ''
     try {
-      const dataUrl = raw.startsWith('data:') ? raw : await fetchImageDataUrl(raw)
+      const dataUrl = raw.startsWith('data:') ? raw : await loadImageDataUrl(raw)
       viewImages.value[index] = await resizeDataUrlTo(dataUrl, target.width, target.height)
     } catch {
       // 单张还原失败不阻断其它候选
@@ -69,6 +69,8 @@ async function normalizeImages() {
 
 /** 尺寸还原的进行中 Promise：下载/复制必须等它完成，否则会拿到上游 32 对齐比例的原始结果图。 */
 let normalizePromise: Promise<void> = Promise.resolve()
+/** 尺寸还原进行中（并发分片后通常 3–6s）：提示用户预览稍后会以原图分辨率替换。 */
+const restoring = ref(false)
 
 /** 没有结果图时给出明确原因，而不是静默跳回编辑页。 */
 const missingReason = ref('')
@@ -77,7 +79,10 @@ const confetti = ref<InstanceType<typeof Confetti> | null>(null)
 
 onMounted(() => {
   if (images.value.length > 0) {
-    normalizePromise = normalizeImages()
+    restoring.value = true
+    normalizePromise = normalizeImages().finally(() => {
+      restoring.value = false
+    })
     // 改字成功撒花庆祝（仅一次）
     window.setTimeout(() => confetti.value?.play(), 350)
     return
@@ -131,18 +136,21 @@ const formats: { type: ExportFormat; label: string }[] = [
 ]
 const exportFormat = ref<ExportFormat>('image/png')
 const exporting = ref(false)
+/** 正在进行的导出动作：按钮上给出「导出中… / 复制中…」反馈，避免长耗时被误判为无响应（评审 H3）。 */
+const exportMode = ref<'download' | 'copy' | null>(null)
 
 async function resolveCurrent(): Promise<string> {
   // 等尺寸还原完成：还原前 images 里是上游原图（比例是 32 对齐后的，可能与原图有偏差）
   await normalizePromise
   const url = images.value[selected.value] ?? ''
   if (url === '') throw new Error('没有可用的结果图')
-  return await resolveToDataUrl(url, fetchImageDataUrl)
+  return await resolveToDataUrl(url, loadImageDataUrl)
 }
 
 async function download() {
   if (exporting.value) return
   exporting.value = true
+  exportMode.value = 'download'
   try {
     const dataUrl = await resolveCurrent()
     const converted = await convertDataUrl(dataUrl, exportFormat.value)
@@ -153,12 +161,14 @@ async function download() {
     toast.error('导出失败，请重试')
   } finally {
     exporting.value = false
+    exportMode.value = null
   }
 }
 
 async function copyToClipboard() {
   if (exporting.value) return
   exporting.value = true
+  exportMode.value = 'copy'
   try {
     const dataUrl = await resolveCurrent()
     const blob = await (await fetch(dataUrl)).blob()
@@ -169,6 +179,7 @@ async function copyToClipboard() {
     toast.error('复制失败：浏览器可能不支持剪贴板图片')
   } finally {
     exporting.value = false
+    exportMode.value = null
   }
 }
 </script>
@@ -217,7 +228,7 @@ async function copyToClipboard() {
           </span>
         </div>
       </div>
-      <p class="hint slider-hint">拖动分割线对比改前 / 改后</p>
+      <p class="hint slider-hint">{{ restoring ? '正在还原原图尺寸，稍候即可下载…' : '拖动分割线对比改前 / 改后' }}</p>
 
       <div v-if="images.length > 1" class="candidates">
         <button
@@ -263,13 +274,25 @@ async function copyToClipboard() {
             {{ format.label }}
           </button>
         </div>
-        <button class="btn btn-primary download-btn" :disabled="exporting" @click="download">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-          下载
+        <button
+          class="btn btn-primary download-btn"
+          :disabled="exporting"
+          :aria-busy="exporting && exportMode === 'download'"
+          @click="download"
+        >
+          <span v-if="exporting && exportMode === 'download'" class="btn-spinner" aria-hidden="true" />
+          <svg v-else viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+          {{ exporting && exportMode === 'download' ? '导出中…' : '下载' }}
         </button>
-        <button class="btn btn-ghost copy-btn" :disabled="exporting" @click="copyToClipboard">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
-          复制
+        <button
+          class="btn btn-ghost copy-btn"
+          :disabled="exporting"
+          :aria-busy="exporting && exportMode === 'copy'"
+          @click="copyToClipboard"
+        >
+          <span v-if="exporting && exportMode === 'copy'" class="btn-spinner" aria-hidden="true" />
+          <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+          {{ exporting && exportMode === 'copy' ? '复制中…' : '复制' }}
         </button>
       </div>
       <div class="sub-actions">
@@ -440,4 +463,28 @@ async function copyToClipboard() {
 .copy-btn { min-height: 46px; }
 .sub-actions { display: flex; gap: 10px; }
 .sub-actions .btn { flex: 1; text-decoration: none; font-size: 14px; }
+.btn-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.75s linear infinite;
+}
+@keyframes btn-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 移动端（评审 M2）：格式选择独占一行，下载/复制同排且按钮文字绝不折行 */
+@media (max-width: 560px) {
+  .export-row { flex-wrap: wrap; gap: 8px; }
+  .format-picker { flex: 1 1 100%; }
+  .format-opt { flex: 1; padding: 9px 0; min-height: 36px; }
+  .download-btn { flex: 1 1 0; min-width: 0; padding: 0 12px; white-space: nowrap; }
+  .copy-btn { flex: 0 0 auto; padding: 0 16px; white-space: nowrap; }
+  .sub-actions .btn { white-space: nowrap; padding: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-spinner { animation: none; }
+}
 </style>

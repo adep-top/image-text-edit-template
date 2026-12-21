@@ -98,8 +98,22 @@ export async function health(): Promise<{ status: string }> {
 }
 
 /**
+ * 分片并发度 = 2（实测调优）：
+ * 服务端整图缓存是「按函数实例」生效的；冷结果图并发 6 会同时打到 6 个冷实例，每个实例各自取图 5–8s，
+ * 甚至触发网关 504（实测首轮 20.6s）。先拉 part 0 预热一个实例、其余并发 2 复用热实例，
+ * 实测冷图 4–6s、热图 1.5s 内完成。
+ */
+export const DOWNLOAD_PART_CONCURRENCY = 2
+/**
+ * 单片最多尝试次数（共 4 次，退避 0.4/0.8/1.6s，覆盖约 3s）：
+ * 平台网关偶发 504、文件存储偶发 502 抖动，多给几次重试避免「还原静默失败退回 32 对齐尺寸」。
+ */
+export const DOWNLOAD_PART_ATTEMPTS = 4
+
+/**
  * 同源下载：服务端分片取回结果图并拼成 data URL，规避跨子域 CORS 限制。
- * 平台 bug：cloud.fetch 后返回大 body 会被网关置 null，故每次调用只回一片（≤24KB）。
+ * 平台 bug：cloud.fetch 后返回大 body 会被网关置 null，故每次调用只回一片（≤64KB）。
+ * 2026-12-21 评审 H3：改为并发拉取（保序拼装 + 单片失败重试 1 次），结果页尺寸还原从 >30s 降到数秒。
  */
 export async function fetchImageDataUrl(url: string): Promise<string> {
   interface Part {
@@ -113,13 +127,83 @@ export async function fetchImageDataUrl(url: string): Promise<string> {
   if (!first.mime?.startsWith('image/') || first.totalParts < 1 || first.totalParts > 1000) {
     throw new Error('下载服务返回了非法图片数据')
   }
-  const chunks = [first.chunk]
-  for (let part = 1; part < first.totalParts; part += 1) {
-    const next = await call<Part>('download', { url, part }, 30_000)
-    if (next.part !== part || typeof next.chunk !== 'string') {
-      throw new Error('下载分片返回不连续')
+  const total = first.totalParts
+  const chunks: string[] = new Array<string>(total)
+  chunks[0] = first.chunk
+  let nextPart = 1
+
+  async function fetchPart(part: number): Promise<void> {
+    let lastError: unknown
+    for (let attempt = 0; attempt < DOWNLOAD_PART_ATTEMPTS; attempt += 1) {
+      try {
+        const res = await call<Part>('download', { url, part }, 30_000)
+        if (res.part !== part || typeof res.chunk !== 'string') {
+          throw new Error('下载分片返回不连续')
+        }
+        chunks[part] = res.chunk
+        return
+      } catch (err) {
+        lastError = err
+        // 指数退避后再试，避开网关瞬时 504 / 存储 502 抖动 / 实例切换
+        if (attempt < DOWNLOAD_PART_ATTEMPTS - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** attempt))
+        }
+      }
     }
-    chunks.push(next.chunk)
+    throw lastError instanceof Error ? lastError : new Error('下载分片失败')
+  }
+
+  async function worker(): Promise<void> {
+    while (nextPart < total) {
+      const part = nextPart
+      nextPart += 1
+      await fetchPart(part)
+    }
+  }
+
+  const workerCount = Math.min(DOWNLOAD_PART_CONCURRENCY, Math.max(1, total - 1))
+  await Promise.all(Array.from({ length: workerCount }, () => worker()))
+  if (chunks.some((chunk) => typeof chunk !== 'string')) {
+    throw new Error('下载分片不完整')
   }
   return `data:${first.mime};base64,${chunks.join('')}`
+}
+
+/**
+ * 客户端单飞缓存（评审 H3 三轮）：同一结果 URL 的取图 90 秒内只做一次。
+ * 结果页预览 / 导出 / 历史页下载复用同一个 Promise，不再重复拉全部分片。
+ */
+const IMAGE_DATA_URL_TTL_MS = 90_000
+const IMAGE_DATA_URL_MAX_URLS = 2
+const imageDataUrlCache = new Map<string, Promise<string>>()
+
+/** 仅测试用：清空取图缓存。 */
+export function clearImageDataUrlCache(): void {
+  imageDataUrlCache.clear()
+}
+
+export function loadImageDataUrl(url: string): Promise<string> {
+  const hit = imageDataUrlCache.get(url)
+  if (hit !== undefined) return hit
+  const pending: Promise<string> = fetchImageDataUrl(url).catch((err: unknown) => {
+    // 失败不缓存：用户重试 / 页面重新进入时应重新取图
+    if (imageDataUrlCache.get(url) === pending) imageDataUrlCache.delete(url)
+    throw err
+  })
+  imageDataUrlCache.set(url, pending)
+  while (imageDataUrlCache.size > IMAGE_DATA_URL_MAX_URLS) {
+    const oldest = imageDataUrlCache.keys().next().value
+    if (oldest === undefined) break
+    imageDataUrlCache.delete(oldest)
+  }
+  setTimeout(() => {
+    if (imageDataUrlCache.get(url) === pending) imageDataUrlCache.delete(url)
+  }, IMAGE_DATA_URL_TTL_MS)
+  return pending
+}
+
+/** 后台预热（不阻塞、不抛错）；只处理 http(s) 结果直链。 */
+export function prefetchImageDataUrl(url: string): void {
+  if (!url.startsWith('https://') && !url.startsWith('http://')) return
+  void loadImageDataUrl(url).catch(() => {})
 }
