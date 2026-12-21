@@ -107,6 +107,16 @@ describe('任务状态存储', () => {
     expect(loadTask().ocr).toBeNull()
   })
 
+  it('旧数据缺少 ocr 键 → null（触发编辑页自动重新识别）', () => {
+    localStorage.setItem(TASK_KEY, JSON.stringify({ imageDataUrl: 'x' }))
+    expect(loadTask().ocr).toBeNull()
+  })
+
+  it('ocr 是非对象脏数据 → 置 null（重新识别）', () => {
+    localStorage.setItem(TASK_KEY, JSON.stringify({ ocr: 'bad' }))
+    expect(loadTask().ocr).toBeNull()
+  })
+
   it('ocr 结构损坏（lines 非数组）时降级为空结果，不拖垮页面', () => {
     localStorage.setItem(TASK_KEY, JSON.stringify({ imageDataUrl: 'x', ocr: { texts: 'bad' } }))
     const loaded = loadTask()
